@@ -1,5 +1,5 @@
 // ===== 減脂打卡後端 (Google Apps Script) =====
-const CLIENT_ID = '705164207063-o8h8e7vr4b5dhfkgbga4ok80hla9qf8g.apps.googleusercontent.com';
+const CLIENT_ID = '貼上你的OAuth Client ID';
 const ADMIN = 'diabolowyane@gmail.com';
 const ROOT = '減脂打卡照片'; // Drive 根資料夾名稱
 const H = {
@@ -20,12 +20,22 @@ function sh(n) {
 }
 function rows(n) {
   const v = sh(n).getDataRange().getValues(), h = v.shift();
-  return v.map((r, i) => { const o = { _r: i + 2 }; h.forEach((k, j) => o[k] = String(r[j])); return o; });
+  const z = SpreadsheetApp.getActiveSpreadsheet().getSpreadsheetTimeZone();
+  return v.map((r, i) => {
+    const o = { _r: i + 2 };
+    // Sheets 會把 2026-12-02 自動轉成日期，這裡統一轉回文字
+    h.forEach((k, j) => o[k] = r[j] instanceof Date ? Utilities.formatDate(r[j], z, "yyyy-MM-dd'T'HH:mm") : String(r[j]));
+    if (n == 'Config' && o.key != 'endOpen') o.value = o.value.slice(0, 10);
+    if (n == 'Checkins') o.date = o.date.slice(0, 10);
+    return o;
+  });
 }
 function cfg() { const o = {}; rows('Config').forEach(r => o[r.key] = r.value); return o; }
 function setKV(k, v) {
   const r = rows('Config').find(x => x.key == k);
-  if (r) sh('Config').getRange(r._r, 2).setValue(v); else sh('Config').appendRow([k, v]);
+  const s = sh('Config'), row = r ? r._r : s.getLastRow() + 1;
+  if (!r) s.getRange(row, 1).setNumberFormat('@').setValue(k);
+  s.getRange(row, 2).setNumberFormat('@').setValue(v);
 }
 function who(t) {
   const c = CacheService.getScriptCache(), key = 't' + Utilities.base64Encode(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, t));
