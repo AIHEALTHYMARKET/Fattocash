@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="zh-Hant"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>減脂每日打卡</title>
+<script src="https://accounts.google.com/gsi/client"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;background:#f4f6f8;color:#1c1f24}
+.w{max-width:900px;margin:auto;padding:12px}header{display:flex;justify-content:space-between;align-items:center;padding:10px 0}
+h1{font-size:20px;margin:0}.card{background:#fff;border-radius:14px;padding:14px;margin:10px 0;box-shadow:0 1px 4px #0001}
+h3{margin:0 0 10px;font-size:16px}label{display:block;font-size:13px;margin:8px 0 3px;font-weight:600}
+input{width:100%;padding:9px;border:1px solid #ccd;border-radius:8px;font-size:15px}input:disabled{background:#eee}
+button{background:#1a73e8;color:#fff;border:0;border-radius:8px;padding:8px 12px;font-size:14px;margin:4px 4px 0 0;cursor:pointer}
+button.x{background:#e53935}button.s{background:#666}.tip{font-size:12px;color:#c62828;margin:2px 0}.mut{font-size:12px;color:#666}
+.gr{display:flex;flex-wrap:wrap;gap:3px;margin:4px 0}.d{width:26px;height:26px;border-radius:6px;font-size:11px;color:#fff;display:flex;align-items:center;justify-content:center}
+.ok{background:#34c759}.no{background:#ff3b30}.g{background:#c9ccd1}.td{outline:2px solid #1a73e8}
+.row{display:grid;grid-template-columns:70px 1fr 1fr;gap:8px;padding:8px 0;border-top:1px solid #eee;align-items:start}
+.sl img{width:100%;max-height:150px;object-fit:cover;border-radius:8px}.ph{background:#eee;border-radius:8px;height:60px;display:flex;align-items:center;justify-content:center;font-size:12px;color:#888}
+.chip{display:inline-block;padding:4px 10px;border-radius:12px;font-size:13px;margin:2px;background:#eef}.bad{background:#fdd;color:#b00}.good{background:#dfd;color:#060}
+table{border-collapse:collapse;width:100%;font-size:13px}td,th{border:1px solid #ddd;padding:4px 6px;text-align:center}tr.c{cursor:pointer}
+#ld{display:none;position:fixed;inset:0;background:#000a;color:#fff;align-items:center;justify-content:center;z-index:9;font-size:18px}
+#rep{position:fixed;left:-12000px;top:0;width:1100px;background:#fff;padding:20px;font-size:13px}
+#rep .dc{display:inline-block;width:32%;vertical-align:top;border:1px solid #ddd;margin:3px;padding:5px;font-size:12px}#rep img{width:48%}
+</style></head><body>
+<div class="w"><header><h1>🔥 減脂每日打卡</h1><div id="who"></div></header><div id="app"><div class="card" style="text-align:center"><p>請使用 Google 帳號登入</p><div id="gb" style="display:inline-block"></div></div></div></div>
+<div id="ld"></div><div id="rep"></div>
+<script>
+const CLIENT_ID='貼上你的OAuth Client ID', API='貼上你的Apps Script網址(/exec結尾)';
+let TOKEN,S,sel=null,tab='ov';
+const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
+const nowL=()=>new Date(Date.now()+288e5).toISOString(),todayL=()=>nowL().slice(0,10); // 馬來西亞 UTC+8
+const thumb=id=>`https://drive.google.com/thumbnail?id=${id}&sz=w500`,vw=id=>`https://drive.google.com/file/d/${id}/view`;
+async function api(a,p={}){const r=await fetch(API,{method:'POST',body:JSON.stringify({token:TOKEN,action:a,...p})});const j=await r.json();if(j.error)throw new Error(j.error);return j}
+function busy(m){const l=$('#ld');l.textContent=m||'';l.style.display=m?'flex':'none'}
+async function act(m,fn){busy(m);try{await fn()}catch(e){alert(e.message);if(/驗證/.test(e.message))location.reload()}busy()}
+async function reload(){S=await api('init');S.by={};(S.checkins||[]).forEach(c=>(S.by[c.email]??={})[c.date]=c);S.today=todayL();render()}
+window.onload=()=>{google.accounts.id.initialize({client_id:CLIENT_ID,auto_select:true,callback:r=>{TOKEN=r.credential;act('載入中…',reload)}});
+google.accounts.id.renderButton($('#gb'),{theme:'filled_blue',size:'large'});
+setInterval(()=>{if(S&&S.today!==todayL())act('日期已更新…',reload)},20000)};
+function dates(s,e){const a=[];for(let d=new Date(s+'T00:00:00Z');d<=new Date(e+'T00:00:00Z');d=new Date(+d+864e5))a.push(d.toISOString().slice(0,10));return a}
+function ev(c){const D=dates(S.cfg.start,S.cfg.end),T=S.today;let miss=0;const bl=[];
+D.forEach((d,i)=>{const k=c[d]||{},b=bl[i/7|0]??={n:0,ex:0,left:0};b.n++;if(k.exId)b.ex++;else if(d>=T)b.left++;if(d<T&&!k.mealId)miss++});
+const exBad=bl.some(b=>b.n==7&&b.ex+b.left<3);return{miss,bl,mealBad:miss>7,exBad,fail:miss>7||exBad}}
+const lab=e=>e.fail?'❌ 不符合獎金資格':S.today>S.cfg.end?'✅ 達標':'進行中';
+const cl=(d,ok)=>d>S.today?'g':ok?'ok':d<S.today?'no':'g';
+const COL={ok:'#34c759',no:'#ff3b30',g:'#c9ccd1'};
+function render(){const A=S.isAdmin;$('#who').innerHTML=`<span class=mut>${esc(S.me.name||S.me.email)}${A?'（管理員）':''}</span>`;
+if((!S.cfg.start||!S.cfg.end)&&!A){$('#app').innerHTML='<div class=card>管理員尚未設定活動日期。</div>';return}
+if(!A){$('#app').innerHTML=stu(S.me.email,false);return}
+$('#app').innerHTML=`<div>${['ov:總覽','st:學員資料'].map(t=>`<button class="${tab==t.split(':')[0]?'':'s'}" onclick="tab='${t.split(':')[0]}';sel=null;render()">${t.split(':')[1]}</button>`).join('')}</div>`+(sel?`<button class=s onclick="sel=null;render()">← 返回名單</button><button onclick="xlsStu('${sel}')">個別Excel</button><button onclick="expStu('${sel}','pdf')">個別PDF(含照片)</button><button onclick="expStu('${sel}','png')">個別圖片(含照片)</button>`+stu(sel,true):adm())}
+function adm(){const C=S.cfg;const set=`<div class=card><h3>活動設定</h3><label>開始日期</label><input type=date id=c1 value="${C.start||''}"><label>結束日期</label><input type=date id=c2 value="${C.end||''}"><label>開放填寫「結束bodyfat」的時間</label><input type=datetime-local id=c3 value="${C.endOpen||''}"><button onclick="saveCfg()">儲存設定</button></div>`;
+if(!C.start||!C.end)return set;
+const rows=S.students.map(s=>{const c=S.by[s.email]||{},e=ev(c);return `<tr class=c onclick="sel='${s.email}';render()"><td>${esc(s.name)}</td><td>${e.miss}</td><td>${e.bl.map(b=>b.ex).join('/')}</td><td>${lab(e)}</td></tr>`}).join('');
+return set+`<div class=card><h3>全體進度（${S.students.length}人）</h3><button onclick="addStu()">＋新增學員</button><button onclick="xlsAll()">Excel</button><button onclick="expAll('pdf')">PDF</button><button onclick="expAll('png')">圖片</button><table><tr><th>姓名</th><th>代餐缺</th><th>每7天運動天數</th><th>結果</th></tr>${rows}</table><p class=mut>點選學員可查看/編輯。</p></div>`}
+function stu(em,A){const C=S.cfg,T=S.today,st=(A?S.students.find(s=>s.email==em):S.me)||{},c=S.by[em]||{},e=ev(c),D=dates(C.start,C.end);
+const canS=A||!st.name||T<=C.start,canE=A||(C.endOpen&&nowL().slice(0,16)>=C.endOpen&&T<=C.end),inR=T>=C.start&&T<=C.end;
+const chips=`<span class="chip ${e.mealBad?'bad':'good'}">代餐缺打卡 ${e.miss} / 上限7天</span>`+e.bl.map((b,i)=>`<span class="chip ${b.n==7&&b.ex+b.left<3?'bad':b.ex>=3?'good':''}">第${i+1}段(${b.n}天) 運動 ${b.ex}${b.n==7?'/3':''}</span>`).join('')+`<div><b>${lab(e)}</b></div><p class=mut>規則：30天內代餐缺打卡不可超過7天；每滿7天至少運動3天（不足7天的最後一段不計）。</p>`;
+const grid=['meal:代餐','ex:運動'].map(x=>{const[k,n]=x.split(':');return `<div class=mut>${n}</div><div class=gr>${D.map(d=>`<div class="d ${cl(d,(c[d]||{})[k+'Id'])} ${d==T?'td':''}">${d.slice(8)}</div>`).join('')}</div>`}).join('')+`<div class=mut><span style="color:#34c759">■</span>已完成 <span style="color:#ff3b30">■</span>未完成 <span style="color:#999">■</span>未抵達　藍框＝今天</div>`;
+const prof=`<div class=card><h3>個人資料</h3><label>打卡群內名字</label><input id=pn value="${esc(st.name)}" ${canS?'':'disabled'}><label>開始時 bodyfat（kg）</label><div class=tip>⚠️ 請填「公斤 kg」，不是百分比 %</div><input id=ps type=number step=0.1 value="${esc(st.startBF)}" ${canS?'':'disabled'}><label>結束時 bodyfat（kg）</label><div class=tip>⚠️ 請填「公斤 kg」，不是百分比 %</div><input id=pe type=number step=0.1 value="${esc(st.endBF)}" ${canE?'':'disabled'}>${!canE?`<div class=mut>${C.endOpen?'開放時間：'+C.endOpen.replace('T',' '):'管理員尚未開放填寫'}</div>`:''}<button onclick="saveP('${em}')">儲存資料</button></div>`;
+const list=D.filter(d=>A||d<=T).reverse().map(d=>{const k=c[d]||{},can=A||(d==T&&inR&&st.name);return `<div class=row><b>${d.slice(5)}</b>${['meal','ex'].map(kd=>{const id=k[kd+'Id'];return `<div class=sl><div class=mut>${kd=='meal'?'代餐':'運動'}</div>${id?`<a href="${vw(id)}" target=_blank><img loading=lazy src="${thumb(id)}"></a>`:'<div class=ph>未上傳</div>'}${can?`<button onclick="pick('${em}','${d}','${kd}',${A})">${id?'更換':'上傳'}</button>`:''}${A&&id?`<button class=x onclick="delP('${em}','${d}','${kd}')">刪</button>`:''}</div>`}).join('')}</div>`}).join('');
+return `<div class=card><h3>${A?esc(st.name||em)+' ':''}規則進度</h3>${chips}</div>${prof}<div class=card><h3>打卡進度</h3>${grid}</div><div class=card><h3>每日打卡${A?'（管理員可編輯）':''}</h3>${!A&&inR?'<div class=tip>📷 若代餐與運動合併成一張照片，請兩邊都上傳。今天 24:00 後將無法再修改。</div>':''}${!A&&inR&&!st.name?'<div class=tip>請先儲存名字再上傳照片。</div>':''}${list||'<p class=mut>尚無紀錄</p>'}</div>`}
+function saveCfg(){act('儲存中…',async()=>{await api('setcfg',{start:$('#c1').value,end:$('#c2').value,endOpen:$('#c3').value});await reload()})}
+function saveP(em){act('儲存中…',async()=>{await api('profile',{email:em,name:$('#pn').value,startBF:$('#ps').value,endBF:$('#pe').value});await reload()})}
+function addStu(){const e=prompt('學員 Gmail：');if(!e)return;const n=prompt('打卡群內名字：');if(!n)return;act('新增中…',async()=>{await api('profile',{email:e.trim().toLowerCase(),name:n});await reload()})}
+function delP(em,d,kd){if(confirm('確定刪除這張照片？'))act('刪除中…',async()=>{await api('del',{email:em,date:d,kind:kd});await reload()})}
+function shrink(f){return new Promise(r=>{const i=new Image();i.onload=()=>{const k=Math.min(1,1280/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);r(c.toDataURL('image/jpeg',.8).split(',')[1])};i.src=URL.createObjectURL(f)})}
+function pick(em,d,kd,A){const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=()=>i.files[0]&&act('上傳中，請稍候…',async()=>{await api('photo',{email:em,date:d,kind:kd,b64:await shrink(i.files[0])});await reload()});i.click()}
+// ===== 匯出 =====
+const dl=(blob,n)=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=n;a.click()};
+function xlsAll(){const D=dates(S.cfg.start,S.cfg.end),R=[['姓名','Email','開始bodyfat kg','結束bodyfat kg',...D.map(d=>d.slice(5)+'(餐/動)'),'代餐缺打卡天數','每7天運動天數','是否達標']];
+S.students.forEach(s=>{const c=S.by[s.email]||{},e=ev(c);R.push([s.name,s.email,s.startBF,s.endBF,...D.map(d=>{const k=c[d]||{};return(k.mealId?'餐':'-')+(k.exId?'動':'-')}),e.miss,e.bl.map(b=>b.ex).join('/'),lab(e).replace(/[❌✅] /,'')])});
+const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(R),'全體進度');XLSX.writeFile(wb,'全體打卡進度.xlsx')}
+function xlsStu(em){const s=S.students.find(x=>x.email==em),c=S.by[em]||{},L=id=>id?{t:'s',v:'查看照片',f:`HYPERLINK("${vw(id)}","查看照片")`}:'';
+const R=[['姓名',s.name,'開始bodyfat kg',s.startBF,'結束bodyfat kg',s.endBF],[],['日期','代餐','運動']];
+dates(S.cfg.start,S.cfg.end).forEach(d=>{const k=c[d]||{};R.push([d,L(k.mealId),L(k.exId)])});
+const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(R),'打卡紀錄');XLSX.writeFile(wb,s.name+'_打卡紀錄.xlsx')}
+async function out(html,name,fmt){const r=$('#rep');r.innerHTML=html;await new Promise(z=>setTimeout(z,600));const cv=await html2canvas(r,{scale:1.5,backgroundColor:'#fff',useCORS:true});
+if(fmt=='png')cv.toBlob(b=>dl(b,name+'.png'));else{const p=new jspdf.jsPDF('p','pt','a4'),w=p.internal.pageSize.getWidth(),h=p.internal.pageSize.getHeight(),ih=cv.height*w/cv.width,im=cv.toDataURL('image/jpeg',.85);for(let y=0;y<ih;y+=h){if(y)p.addPage();p.addImage(im,'JPEG',0,-y,w,ih)}p.save(name+'.pdf')}r.innerHTML=''}
+function expAll(f){act('產生中…',async()=>{const D=dates(S.cfg.start,S.cfg.end);
+await out(`<h2>全體打卡進度 ${S.cfg.start} ~ ${S.cfg.end}</h2><p>格底色：代餐（綠完成/紅未完成/灰未到）；● 代表當天有運動</p><table><tr><th>姓名</th>${D.map(d=>`<th>${d.slice(8)}</th>`).join('')}<th>餐缺</th><th>運動/7天</th><th>結果</th></tr>${S.students.map(s=>{const c=S.by[s.email]||{},e=ev(c);return `<tr><td>${esc(s.name)}</td>${D.map(d=>{const k=c[d]||{};return `<td style="background:${COL[cl(d,k.mealId)]};color:#fff">${k.exId?'●':''}</td>`}).join('')}<td>${e.miss}</td><td>${e.bl.map(b=>b.ex).join('/')}</td><td>${lab(e)}</td></tr>`}).join('')}</table>`,'全體打卡進度',f)})}
+function expStu(em,f){act('下載照片縮圖中，請稍候…',async()=>{const s=S.students.find(x=>x.email==em),c=S.by[em]||{},e=ev(c),D=dates(S.cfg.start,S.cfg.end),ids=[];
+D.forEach(d=>{const k=c[d]||{};k.mealId&&ids.push(k.mealId);k.exId&&ids.push(k.exId)});const M={};
+for(let i=0;i<ids.length;i+=8){const r=await api('thumbs',{ids:ids.slice(i,i+8)});r.t.forEach(x=>M[x.id]=x.u)}
+const im=id=>id&&M[id]?`<img src="${M[id]}">`:'<span style="color:#c00">未上傳</span>';
+await out(`<h2>${esc(s.name)} 打卡紀錄</h2><p>開始 ${esc(s.startBF)} kg → 結束 ${esc(s.endBF)} kg　|　代餐缺 ${e.miss} 天　|　運動 ${e.bl.map(b=>b.ex).join('/')}　|　${lab(e)}</p>${D.map(d=>{const k=c[d]||{};return `<div class=dc><b>${d}</b><br>${im(k.mealId)} ${im(k.exId)}</div>`}).join('')}`,s.name+'_打卡紀錄',f)})}
+</script></body></html>
