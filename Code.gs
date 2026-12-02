@@ -1,5 +1,5 @@
 // ===== 減脂打卡後端 (Google Apps Script) =====
-const CLIENT_ID = '705164207063-o8h8e7vr4b5dhfkgbga4ok80hla9qf8g.apps.googleusercontent.com';
+const CLIENT_ID = '貼上你的OAuth Client ID';
 const ADMIN = 'diabolowyane@gmail.com';
 const ROOT = '減脂打卡照片'; // Drive 根資料夾名稱
 const H = {
@@ -134,6 +134,16 @@ function run(q, me) {
         if (r[k]) try { DriveApp.getFileById(r[k]).setTrashed(true); } catch (e) {}
         sh('Checkins').getRange(r._r, q.kind == 'meal' ? 3 : 4).setValue('');
       }
+      return { ok: 1 };
+    }
+    case 'delstu': {
+      need(A);
+      const em = String(q.email).toLowerCase(), st = rows('Students').find(s => s.email == em);
+      if (!st) throw new Error('找不到該學員');
+      rows('Checkins').filter(c => c.email == em).map(c => c._r).sort((a, b) => b - a)
+        .forEach(r => sh('Checkins').deleteRow(r));
+      if (q.trashPhotos && st.folderId) try { DriveApp.getFolderById(st.folderId).setTrashed(true); } catch (e) {}
+      sh('Students').deleteRow(st._r);
       return { ok: 1 };
     }
     case 'thumbs': {

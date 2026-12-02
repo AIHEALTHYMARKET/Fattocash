@@ -27,7 +27,7 @@ table{border-collapse:collapse;width:100%;font-size:13px}td,th{border:1px solid 
 <div class="w"><header><h1>🔥 減脂每日打卡</h1><div id="who"></div></header><div id="app"><div class="card" style="text-align:center"><p>請使用 Google 帳號登入</p><div id="gb" style="display:inline-block"></div></div></div></div>
 <div id="ld"></div><div id="rep"></div>
 <script>
-const CLIENT_ID='705164207063-o8h8e7vr4b5dhfkgbga4ok80hla9qf8g.apps.googleusercontent.com', API='https://script.google.com/macros/s/AKfycbxu5Lm90a2JGp9DeuR9dEgqc9AwyqcAYdyTQvdnHzBI4xKU11hct_ugGFjKa_8-YtRX/exec';
+const CLIENT_ID='貼上你的OAuth Client ID', API='貼上你的Apps Script網址(/exec結尾)';
 let TOKEN,SES=localStorage.getItem('ses'),S,sel=null,tab='ov';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
 const nowL=()=>new Date(Date.now()+288e5).toISOString(),todayL=()=>nowL().slice(0,10); // 馬來西亞 UTC+8
@@ -51,7 +51,7 @@ const COL={ok:'#34c759',no:'#ff3b30',g:'#c9ccd1'};
 function render(){const A=S.isAdmin;$('#who').innerHTML=`<span class=mut>${esc(S.me.name||S.me.email)}${A?'（管理員）':''}</span> <button class=s onclick="logout()">登出</button>`;
 if((!S.cfg.start||!S.cfg.end)&&!A){$('#app').innerHTML='<div class=card>管理員尚未設定活動日期。</div>';return}
 if(!A){$('#app').innerHTML=stu(S.me.email,false);return}
-$('#app').innerHTML=`<div>${['ov:總覽','st:學員資料'].map(t=>`<button class="${tab==t.split(':')[0]?'':'s'}" onclick="tab='${t.split(':')[0]}';sel=null;render()">${t.split(':')[1]}</button>`).join('')}</div>`+(sel?`<button class=s onclick="sel=null;render()">← 返回名單</button><button onclick="xlsStu('${sel}')">個別Excel</button><button onclick="expStu('${sel}','pdf')">個別PDF(含照片)</button><button onclick="expStu('${sel}','png')">個別圖片(含照片)</button>`+stu(sel,true):adm())}
+$('#app').innerHTML=`<div>${['ov:總覽','st:學員資料'].map(t=>`<button class="${tab==t.split(':')[0]?'':'s'}" onclick="tab='${t.split(':')[0]}';sel=null;render()">${t.split(':')[1]}</button>`).join('')}</div>`+(sel?`<button class=s onclick="sel=null;render()">← 返回名單</button><button onclick="xlsStu('${sel}')">個別Excel</button><button onclick="expStu('${sel}','pdf')">個別PDF(含照片)</button><button onclick="expStu('${sel}','png')">個別圖片(含照片)</button><button class=x onclick="delStu('${sel}')">刪除學員</button>`+stu(sel,true):adm())}
 function adm(){const C=S.cfg;const set=`<div class=card><h3>活動設定</h3><label>開始日期</label><input type=date id=c1 value="${C.start||''}"><label>結束日期</label><input type=date id=c2 value="${C.end||''}"><label>開放填寫「結束bodyfat」的時間</label><input type=datetime-local id=c3 value="${C.endOpen||''}"><button onclick="saveCfg()">儲存設定</button></div>`;
 if(!C.start||!C.end)return set;
 const rows=S.students.map(s=>{const c=S.by[s.email]||{},e=ev(c);return `<tr class=c onclick="sel='${s.email}';render()"><td>${esc(s.name)}</td><td>${e.miss}</td><td>${e.bl.map(b=>b.ex).join('/')}</td><td>${lab(e)}</td></tr>`}).join('');
@@ -67,6 +67,9 @@ return tc+`<div class=card><h3>${A?esc(st.name||em)+' ':''}規則進度</h3>${ch
 function saveCfg(){act('儲存中…',async()=>{await api('setcfg',{start:$('#c1').value,end:$('#c2').value,endOpen:$('#c3').value});await reload()})}
 function saveP(em){act('儲存中…',async()=>{await api('profile',{email:em,name:$('#pn').value,startBF:$('#ps').value,endBF:$('#pe').value});await reload()})}
 function addStu(){const e=prompt('學員 Gmail：');if(!e)return;const n=prompt('打卡群內名字：');if(!n)return;act('新增中…',async()=>{await api('profile',{email:e.trim().toLowerCase(),name:n});await reload()})}
+function delStu(em){const s=S.students.find(x=>x.email==em);if(!confirm('確定刪除學員「'+s.name+'」？\n所有打卡紀錄與資料都會刪除，無法復原。'))return;
+const t=confirm('同時把 Google Drive 裡該學員的照片資料夾移到垃圾桶嗎？\n按「確定」＝移到垃圾桶（30天內可還原）\n按「取消」＝保留照片');
+act('刪除中…',async()=>{await api('delstu',{email:em,trashPhotos:t});sel=null;await reload()})}
 function delP(em,d,kd){if(confirm('確定刪除這張照片？'))act('刪除中…',async()=>{await api('del',{email:em,date:d,kind:kd});await reload()})}
 function shrink(f){return new Promise(r=>{const i=new Image();i.onload=()=>{const k=Math.min(1,1280/Math.max(i.width,i.height)),c=document.createElement('canvas');c.width=i.width*k;c.height=i.height*k;c.getContext('2d').drawImage(i,0,0,c.width,c.height);r(c.toDataURL('image/jpeg',.8).split(',')[1])};i.src=URL.createObjectURL(f)})}
 function pick(em,d,kd,A){const i=document.createElement('input');i.type='file';i.accept='image/*';i.onchange=()=>i.files[0]&&act('上傳中，請稍候…',async()=>{await api('photo',{email:em,date:d,kind:kd,b64:await shrink(i.files[0])});await reload()});i.click()}
