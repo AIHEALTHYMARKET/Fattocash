@@ -28,16 +28,18 @@ table{border-collapse:collapse;width:100%;font-size:13px}td,th{border:1px solid 
 <div id="ld"></div><div id="rep"></div>
 <script>
 const CLIENT_ID='貼上你的OAuth Client ID', API='貼上你的Apps Script網址(/exec結尾)';
-let TOKEN,S,sel=null,tab='ov';
+let TOKEN,SES=localStorage.getItem('ses'),S,sel=null,tab='ov';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
 const nowL=()=>new Date(Date.now()+288e5).toISOString(),todayL=()=>nowL().slice(0,10); // 馬來西亞 UTC+8
 const thumb=id=>`https://drive.google.com/thumbnail?id=${id}&sz=w500`,vw=id=>`https://drive.google.com/file/d/${id}/view`;
-async function api(a,p={}){const r=await fetch(API,{method:'POST',body:JSON.stringify({token:TOKEN,action:a,...p})});const j=await r.json();if(j.error)throw new Error(j.error);return j}
+async function api(a,p={}){const r=await fetch(API,{method:'POST',body:JSON.stringify({token:TOKEN,session:SES,action:a,...p})});const j=await r.json();if(j.error)throw new Error(j.error);return j}
 function busy(m){const l=$('#ld');l.textContent=m||'';l.style.display=m?'flex':'none'}
-async function act(m,fn){busy(m);try{await fn()}catch(e){alert(e.message);if(/驗證/.test(e.message))location.reload()}busy()}
+async function act(m,fn){busy(m);try{await fn()}catch(e){alert(e.message);if(/驗證/.test(e.message)){localStorage.removeItem('ses');location.reload()}}busy()}
 async function reload(){S=await api('init');S.by={};(S.checkins||[]).forEach(c=>(S.by[c.email]??={})[c.date]=c);S.today=todayL();render()}
-window.onload=()=>{google.accounts.id.initialize({client_id:CLIENT_ID,auto_select:true,callback:r=>{TOKEN=r.credential;act('載入中…',reload)}});
+function logout(){if(!confirm('確定要登出嗎？'))return;act('登出中…',async()=>{try{await api('logout')}catch(e){}localStorage.removeItem('ses');google.accounts.id.disableAutoSelect();location.reload()})}
+window.onload=()=>{google.accounts.id.initialize({client_id:CLIENT_ID,auto_select:false,callback:r=>{TOKEN=r.credential;SES=null;act('登入中…',async()=>{const j=await api('login');SES=j.session;localStorage.setItem('ses',SES);await reload()})}});
 google.accounts.id.renderButton($('#gb'),{theme:'filled_blue',size:'large'});
+if(SES)act('載入中…',reload);
 setInterval(()=>{if(S&&S.today!==todayL())act('日期已更新…',reload)},20000)};
 function dates(s,e){const a=[];for(let d=new Date(s+'T00:00:00Z');d<=new Date(e+'T00:00:00Z');d=new Date(+d+864e5))a.push(d.toISOString().slice(0,10));return a}
 function ev(c){const D=dates(S.cfg.start,S.cfg.end),T=S.today;let miss=0;const bl=[];
@@ -46,7 +48,7 @@ const exBad=bl.some(b=>b.n==7&&b.ex+b.left<3);return{miss,bl,mealBad:miss>7,exBa
 const lab=e=>e.fail?'❌ 不符合獎金資格':S.today>S.cfg.end?'✅ 達標':'進行中';
 const cl=(d,ok)=>d>S.today?'g':ok?'ok':d<S.today?'no':'g';
 const COL={ok:'#34c759',no:'#ff3b30',g:'#c9ccd1'};
-function render(){const A=S.isAdmin;$('#who').innerHTML=`<span class=mut>${esc(S.me.name||S.me.email)}${A?'（管理員）':''}</span>`;
+function render(){const A=S.isAdmin;$('#who').innerHTML=`<span class=mut>${esc(S.me.name||S.me.email)}${A?'（管理員）':''}</span> <button class=s onclick="logout()">登出</button>`;
 if((!S.cfg.start||!S.cfg.end)&&!A){$('#app').innerHTML='<div class=card>管理員尚未設定活動日期。</div>';return}
 if(!A){$('#app').innerHTML=stu(S.me.email,false);return}
 $('#app').innerHTML=`<div>${['ov:總覽','st:學員資料'].map(t=>`<button class="${tab==t.split(':')[0]?'':'s'}" onclick="tab='${t.split(':')[0]}';sel=null;render()">${t.split(':')[1]}</button>`).join('')}</div>`+(sel?`<button class=s onclick="sel=null;render()">← 返回名單</button><button onclick="xlsStu('${sel}')">個別Excel</button><button onclick="expStu('${sel}','pdf')">個別PDF(含照片)</button><button onclick="expStu('${sel}','png')">個別圖片(含照片)</button>`+stu(sel,true):adm())}
