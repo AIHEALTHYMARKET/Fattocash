@@ -27,7 +27,7 @@ table{border-collapse:collapse;width:100%;font-size:13px}td,th{border:1px solid 
 <div class="w"><header><h1>🔥 減脂每日打卡</h1><div id="who"></div></header><div id="app"><div class="card" style="text-align:center"><p>請使用 Google 帳號登入</p><div id="gb" style="display:inline-block"></div></div></div></div>
 <div id="ld"></div><div id="rep"></div>
 <script>
-const CLIENT_ID='貼上你的OAuth Client ID', API='貼上你的Apps Script網址(/exec結尾)';
+const CLIENT_ID='705164207063-o8h8e7vr4b5dhfkgbga4ok80hla9qf8g.apps.googleusercontent.com', API='https://script.google.com/macros/s/AKfycbxu5Lm90a2JGp9DeuR9dEgqc9AwyqcAYdyTQvdnHzBI4xKU11hct_ugGFjKa_8-YtRX/exec';
 let TOKEN,SES=localStorage.getItem('ses'),S,sel=null,tab='ov';
 const $=s=>document.querySelector(s),esc=s=>String(s??'').replace(/[<>&"]/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;'}[c]));
 const nowL=()=>new Date(Date.now()+288e5).toISOString(),todayL=()=>nowL().slice(0,10); // 馬來西亞 UTC+8
