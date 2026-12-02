@@ -1,5 +1,5 @@
 // ===== 減脂打卡後端 (Google Apps Script) =====
-const CLIENT_ID = '貼上你的OAuth Client ID';
+const CLIENT_ID = '705164207063-o8h8e7vr4b5dhfkgbga4ok80hla9qf8g.apps.googleusercontent.com';
 const ADMIN = 'diabolowyane@gmail.com';
 const ROOT = '減脂打卡照片'; // Drive 根資料夾名稱
 const H = {
