@@ -1,10 +1,10 @@
 // ===== 減脂打卡後端 (Google Apps Script) =====
-const CLIENT_ID = '705164207063-o8h8e7vr4b5dhfkgbga4ok80hla9qf8g.apps.googleusercontent.com';
+const CLIENT_ID = '貼上你的OAuth Client ID';
 const ADMIN = 'diabolowyane@gmail.com';
 const ROOT = '減脂打卡照片'; // Drive 根資料夾名稱
 const H = {
   Config: ['key', 'value'],
-  Students: ['email', 'name', 'startBF', 'endBF', 'folderId'],
+  Students: ['email', 'name', 'startBF', 'endBF', 'folderId', 'watch'],
   Checkins: ['date', 'email', 'mealId', 'exId']
 };
 const tz = () => Session.getScriptTimeZone();
@@ -16,6 +16,7 @@ function sh(n) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
   let s = ss.getSheetByName(n);
   if (!s) { s = ss.insertSheet(n); s.getRange('A:F').setNumberFormat('@'); s.appendRow(H[n]); }
+  if (n == 'Students' && s.getRange(1, 6).getValue() != 'watch') s.getRange(1, 6).setValue('watch'); // 舊版升級
   return s;
 }
 function rows(n) {
@@ -100,8 +101,18 @@ function run(q, me) {
       return { ok: 1 };
     case 'init': {
       const st = rows('Students'), ck = rows('Checkins');
-      return { cfg: C, isAdmin: A, me: st.find(s => s.email == me) || { email: me },
-        students: A ? st : undefined, checkins: A ? ck : ck.filter(c => c.email == me) };
+      const mine = st.find(s => s.email == me), wl = mine && mine.watch ? mine.watch.split(',').filter(Boolean) : [];
+      return { cfg: C, isAdmin: A, me: mine || { email: me },
+        students: A ? st : undefined,
+        watched: A ? [] : st.filter(s => wl.indexOf(s.email) >= 0).map(s => ({ email: s.email, name: s.name, startBF: s.startBF, endBF: s.endBF })),
+        checkins: A ? ck : ck.filter(c => c.email == me || wl.indexOf(c.email) >= 0) };
+    }
+    case 'setwatch': {
+      need(A);
+      const r = rows('Students').find(s => s.email == String(q.email).toLowerCase());
+      if (!r) throw new Error('找不到該學員');
+      sh('Students').getRange(r._r, 6).setNumberFormat('@').setValue((q.watch || []).join(','));
+      return { ok: 1 };
     }
     case 'setcfg':
       need(A); ['start', 'end', 'endOpen'].forEach(k => setKV(k, q[k] || '')); return { ok: 1 };
@@ -118,7 +129,7 @@ function run(q, me) {
       if (r) {
         sh('Students').getRange(r._r, 2, 1, 3).setValues([[name, sb || '', eb || '']]);
         if (r.folderId && r.name != name) try { DriveApp.getFolderById(r.folderId).setName(name); } catch (e) {}
-      } else sh('Students').appendRow([em, name, sb || '', eb || '', '']);
+      } else sh('Students').appendRow([em, name, sb || '', eb || '', '', '']);
       return { ok: 1 };
     }
     case 'photo': {
